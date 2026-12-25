@@ -19,7 +19,7 @@ var _ ExtensionManager = &ExtensionManagerMock{}
 //
 //		// make and configure a mocked ExtensionManager
 //		mockedExtensionManager := &ExtensionManagerMock{
-//			CreateFunc: func(name string, tmplType ExtTemplateType) error {
+//			CreateFunc: func(name string, tmplType ExtTemplateType, opts ...CreateOption) error {
 //				panic("mock out the Create method")
 //			},
 //			DispatchFunc: func(args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) (bool, error) {
@@ -40,6 +40,9 @@ var _ ExtensionManager = &ExtensionManagerMock{}
 //			RemoveFunc: func(name string) error {
 //				panic("mock out the Remove method")
 //			},
+//			UpdateDirFunc: func(name string) string {
+//				panic("mock out the UpdateDir method")
+//			},
 //			UpgradeFunc: func(name string, force bool) error {
 //				panic("mock out the Upgrade method")
 //			},
@@ -51,7 +54,7 @@ var _ ExtensionManager = &ExtensionManagerMock{}
 //	}
 type ExtensionManagerMock struct {
 	// CreateFunc mocks the Create method.
-	CreateFunc func(name string, tmplType ExtTemplateType) error
+	CreateFunc func(name string, tmplType ExtTemplateType, opts ...CreateOption) error
 
 	// DispatchFunc mocks the Dispatch method.
 	DispatchFunc func(args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) (bool, error)
@@ -71,6 +74,9 @@ type ExtensionManagerMock struct {
 	// RemoveFunc mocks the Remove method.
 	RemoveFunc func(name string) error
 
+	// UpdateDirFunc mocks the UpdateDir method.
+	UpdateDirFunc func(name string) string
+
 	// UpgradeFunc mocks the Upgrade method.
 	UpgradeFunc func(name string, force bool) error
 
@@ -82,6 +88,8 @@ type ExtensionManagerMock struct {
 			Name string
 			// TmplType is the tmplType argument value.
 			TmplType ExtTemplateType
+			// Opts is the opts argument value.
+			Opts []CreateOption
 		}
 		// Dispatch holds details about calls to the Dispatch method.
 		Dispatch []struct {
@@ -117,6 +125,11 @@ type ExtensionManagerMock struct {
 			// Name is the name argument value.
 			Name string
 		}
+		// UpdateDir holds details about calls to the UpdateDir method.
+		UpdateDir []struct {
+			// Name is the name argument value.
+			Name string
+		}
 		// Upgrade holds details about calls to the Upgrade method.
 		Upgrade []struct {
 			// Name is the name argument value.
@@ -132,25 +145,28 @@ type ExtensionManagerMock struct {
 	lockInstallLocal     sync.RWMutex
 	lockList             sync.RWMutex
 	lockRemove           sync.RWMutex
+	lockUpdateDir        sync.RWMutex
 	lockUpgrade          sync.RWMutex
 }
 
 // Create calls CreateFunc.
-func (mock *ExtensionManagerMock) Create(name string, tmplType ExtTemplateType) error {
+func (mock *ExtensionManagerMock) Create(name string, tmplType ExtTemplateType, opts ...CreateOption) error {
 	if mock.CreateFunc == nil {
 		panic("ExtensionManagerMock.CreateFunc: method is nil but ExtensionManager.Create was just called")
 	}
 	callInfo := struct {
 		Name     string
 		TmplType ExtTemplateType
+		Opts     []CreateOption
 	}{
 		Name:     name,
 		TmplType: tmplType,
+		Opts:     opts,
 	}
 	mock.lockCreate.Lock()
 	mock.calls.Create = append(mock.calls.Create, callInfo)
 	mock.lockCreate.Unlock()
-	return mock.CreateFunc(name, tmplType)
+	return mock.CreateFunc(name, tmplType, opts...)
 }
 
 // CreateCalls gets all the calls that were made to Create.
@@ -160,10 +176,12 @@ func (mock *ExtensionManagerMock) Create(name string, tmplType ExtTemplateType) 
 func (mock *ExtensionManagerMock) CreateCalls() []struct {
 	Name     string
 	TmplType ExtTemplateType
+	Opts     []CreateOption
 } {
 	var calls []struct {
 		Name     string
 		TmplType ExtTemplateType
+		Opts     []CreateOption
 	}
 	mock.lockCreate.RLock()
 	calls = mock.calls.Create
@@ -366,6 +384,38 @@ func (mock *ExtensionManagerMock) RemoveCalls() []struct {
 	mock.lockRemove.RLock()
 	calls = mock.calls.Remove
 	mock.lockRemove.RUnlock()
+	return calls
+}
+
+// UpdateDir calls UpdateDirFunc.
+func (mock *ExtensionManagerMock) UpdateDir(name string) string {
+	if mock.UpdateDirFunc == nil {
+		panic("ExtensionManagerMock.UpdateDirFunc: method is nil but ExtensionManager.UpdateDir was just called")
+	}
+	callInfo := struct {
+		Name string
+	}{
+		Name: name,
+	}
+	mock.lockUpdateDir.Lock()
+	mock.calls.UpdateDir = append(mock.calls.UpdateDir, callInfo)
+	mock.lockUpdateDir.Unlock()
+	return mock.UpdateDirFunc(name)
+}
+
+// UpdateDirCalls gets all the calls that were made to UpdateDir.
+// Check the length with:
+//
+//	len(mockedExtensionManager.UpdateDirCalls())
+func (mock *ExtensionManagerMock) UpdateDirCalls() []struct {
+	Name string
+} {
+	var calls []struct {
+		Name string
+	}
+	mock.lockUpdateDir.RLock()
+	calls = mock.calls.UpdateDir
+	mock.lockUpdateDir.RUnlock()
 	return calls
 }
 
